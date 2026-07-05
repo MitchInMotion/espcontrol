@@ -180,6 +180,15 @@ var ENTITY_CATALOG = {
         "cover_art_attribute_conditions"
       ]
     },
+    "screen_saver_cover_art_lyrics": {
+      "domain": "switch",
+      "name": "Screen Saver: Cover Art Lyrics",
+      "objectIds": [
+        "screen_saver__cover_art_lyrics",
+        "screen_saver_cover_art_lyrics",
+        "cover_art_lyrics_enabled"
+      ]
+    },
     "screen_saver_cover_art_delay": {
       "domain": "number",
       "name": "Screen Saver: Cover Art Delay",
@@ -568,6 +577,7 @@ var ENTITY_CATALOG = {
       "screen_saver_cover_art",
       "screen_saver_cover_art_entity",
       "screen_saver_cover_art_conditions",
+      "screen_saver_cover_art_lyrics",
       "screen_saver_cover_art_delay",
       "screen_saver_cover_art_touch_pause",
       "screen_saver_track_overlay_duration",

@@ -412,6 +412,21 @@ switch:
       - script.execute: cover_art_disable
 
   - platform: template
+    name: "${entity_screen_saver_cover_art_lyrics}"
+    internal: true
+    id: cover_art_lyrics_enabled
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    icon: "mdi:text-box-outline"
+    entity_category: config
+    web_server:
+      sorting_group_id: sg_screensaver
+    on_turn_on:
+      - script.execute: cover_art_lyrics_track_changed
+    on_turn_off:
+      - script.execute: cover_art_lyrics_clear
+
+  - platform: template
     name: "${entity_screen_saver_hide_cover_art_external_input}"
     internal: true
     id: cover_art_hide_external_input_enabled

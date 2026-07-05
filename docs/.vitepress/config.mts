@@ -444,6 +444,7 @@ export default defineConfig({
           { text: 'Idle', link: '/features/idle' },
           { text: 'Screensaver', link: '/features/screensaver' },
           { text: 'Media Cover Art', link: '/features/media-cover-art' },
+          { text: 'Lyrics', link: '/features/lyrics' },
           { text: 'Night Schedule', link: '/features/screen-schedule' },
           { text: '<span class="sidebar-static-header">System</span>' },
           { text: 'Language', link: '/features/language' },

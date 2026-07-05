@@ -627,6 +627,7 @@
       ],
       "web": {
         "coverArtSquareOverlay": true,
+        "coverArtLyrics": false,
         "dragMode": "displace",
         "dragAnimation": true,
         "disabledCardTypes": [

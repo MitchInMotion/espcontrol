@@ -55,6 +55,7 @@ function exportConfig() {
       media_player_sleep_prevention: state.mediaPlayerSleepPreventionOn,
       media_player_sleep_prevention_entity: state.coverArtMediaPlayerEntity,
       cover_art_screensaver: state.coverArtScreensaverOn,
+      cover_art_lyrics: state.coverArtLyricsOn,
       cover_art_media_player_entity: state.coverArtMediaPlayerEntity,
       cover_art_attribute_conditions: state.coverArtAttributeConditions,
       cover_art_delay: state.coverArtDelay,
@@ -228,6 +229,7 @@ function importConfig() {
         postText(entityName("presence_sensor_entity"), importedSettings.presenceSensorEntity);
         postSwitch(entityName("screen_saver_media_player_sleep_prevention"), importedSettings.mediaPlayerSleepPrevention);
         postSwitch(entityName("screen_saver_cover_art"), importedSettings.coverArtScreensaver);
+        postSwitch(entityName("screen_saver_cover_art_lyrics"), importedSettings.coverArtLyrics);
         postText(entityName("screen_saver_cover_art_entity"), importedSettings.coverArtMediaPlayerEntity);
         postText(entityName("screen_saver_cover_art_conditions"), importedSettings.coverArtAttributeConditions);
         postCoverArtDelay(importedSettings.coverArtDelay);
@@ -274,6 +276,7 @@ function importConfig() {
         state.mediaPlayerSleepPreventionOn = importedSettings.mediaPlayerSleepPrevention;
         state.mediaPlayerSleepPreventionEntity = importedSettings.coverArtMediaPlayerEntity;
         state.coverArtScreensaverOn = importedSettings.coverArtScreensaver;
+        state.coverArtLyricsOn = importedSettings.coverArtLyrics;
         state.coverArtMediaPlayerEntity = importedSettings.coverArtMediaPlayerEntity;
         state.coverArtAttributeConditions = importedSettings.coverArtAttributeConditions;
         state.coverArtDelay = importedSettings.coverArtDelay;
