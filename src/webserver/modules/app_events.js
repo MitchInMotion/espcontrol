@@ -235,6 +235,10 @@ function connectEvents() {
       state.coverArtScreensaverOn = d.value === true || val === "ON";
       syncCoverArtScreensaverUi();
     },
+    "switch-screen_saver__cover_art_lyrics": function (val, d) {
+      state.coverArtLyricsOn = d.value === true || val === "ON";
+      syncCoverArtScreensaverUi();
+    },
     "switch-screen_saver__hide_cover_art_on_external_input": function (val, d) {
       state.coverArtHideExternalInputOn = d.value === true || val === "ON";
       syncCoverArtScreensaverUi();

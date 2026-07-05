@@ -97,6 +97,7 @@ var state = {
   mediaPlayerSleepPreventionOn: false,
   mediaPlayerSleepPreventionEntity: "",
   coverArtScreensaverOn: false,
+  coverArtLyricsOn: false,
   coverArtMediaPlayerEntity: "",
   coverArtAttributeConditions: "",
   coverArtFilteringEnabled: false,
