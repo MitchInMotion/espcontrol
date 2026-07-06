@@ -186,6 +186,9 @@ lyrics_fetch:
   id: lyrics_fetcher
   http_request_id: http_req
   user_agent: "EspControl/${firmware_version} (https://github.com/jtenniswood/espcontrol)"
+  max_lines: ${cover_art_lyrics_max_lines}
+  max_response_bytes: ${cover_art_lyrics_max_response_bytes}
+  debounce: ${cover_art_lyrics_debounce}
   on_result:
     - script.execute: cover_art_lyrics_apply
 
@@ -1352,7 +1355,6 @@ script:
     mode: restart
     then:
       - lambda: |-
-          #ifndef ESPCONTROL_LOW_HEAP_COVER_ART
           if (!id(cover_art_lyrics_enabled).state ||
               !id(cover_art_screensaver_enabled).state) return;
           bool changed = id(lyrics_fetcher).request_track(
@@ -1365,6 +1367,16 @@ script:
             lv_obj_add_flag(id(cover_art_lyrics_current_label), LV_OBJ_FLAG_HIDDEN);
             lv_obj_add_flag(id(cover_art_lyrics_next_label), LV_OBJ_FLAG_HIDDEN);
           }
+
+  - id: cover_art_lyrics_apply_subscription_policy
+    mode: restart
+    then:
+      - lambda: |-
+          #ifdef ESPCONTROL_LOW_HEAP_COVER_ART
+          // Album/duration/position subscriptions follow the lyrics toggle on
+          // low-heap devices; force a full resubscribe to add or drop them.
+          id(cover_art_subscribed_entity).clear();
+          id(cover_art_resubscribe).execute();
           #endif
 
   - id: cover_art_lyrics_clear
@@ -1431,11 +1443,11 @@ script:
           int index = id(lyrics_fetcher).line_index_for(position + 0.4f);
           if (index == id(cover_art_lyrics_last_index)) return;
           id(cover_art_lyrics_last_index) = index;
-          const std::string &current = id(lyrics_fetcher).line_text(index);
-          const std::string &next = id(lyrics_fetcher).line_text(index + 1);
+          const char *current = id(lyrics_fetcher).line_text(index);
+          const char *next = id(lyrics_fetcher).line_text(index + 1);
           lv_label_set_text(id(cover_art_lyrics_current_label),
-                            index < 0 || current.empty() ? "…" : current.c_str());
-          lv_label_set_text(id(cover_art_lyrics_next_label), next.c_str());
+                            index < 0 || current[0] == '\0' ? "…" : current);
+          lv_label_set_text(id(cover_art_lyrics_next_label), next);
 
   - id: cover_art_show_track_overlay
     mode: restart
@@ -1842,6 +1854,15 @@ script:
           }
           const int subscription_generation = id(cover_art_subscription_generation);
 
+          // Low-heap devices skip the album/duration/position subscriptions to
+          // save internal RAM, unless the user opted into lyrics, which need
+          // the playback timeline (and use the album for better matching).
+          #ifdef ESPCONTROL_LOW_HEAP_COVER_ART
+          const bool cover_art_wants_metadata = id(cover_art_lyrics_enabled).state;
+          #else
+          const bool cover_art_wants_metadata = true;
+          #endif
+
           std::function<void()> mark_artwork_refresh_needed = []() {
             id(cover_art_refresh_needed) = true;
             id(cover_art_retry_url).clear();
@@ -1972,7 +1993,7 @@ script:
           bool artist_requested = ha_get_attribute(cover_entity, std::string("media_artist"), handle_media_artist);
           ESP_LOGI("cover_art", "Artist refresh %s", artist_requested ? "requested" : "failed");
 
-          #ifndef ESPCONTROL_LOW_HEAP_COVER_ART
+          if (cover_art_wants_metadata) {
           std::function<void(esphome::StringRef)> handle_media_album =
             [cover_entity, subscription_generation, mark_artwork_refresh_needed](esphome::StringRef album) {
               if (!id(cover_art_screensaver_enabled).state ||
@@ -2001,7 +2022,7 @@ script:
           }
           bool album_requested = ha_get_attribute(cover_entity, std::string("media_album_name"), handle_media_album);
           ESP_LOGI("cover_art", "Album refresh %s", album_requested ? "requested" : "failed");
-          #endif
+          }
 
           std::function<void(esphome::StringRef)> handle_media_source =
             [cover_entity, subscription_generation, mark_artwork_refresh_needed](esphome::StringRef source) {
@@ -2253,7 +2274,7 @@ script:
                    picture_requested ? "requested" : "failed",
                    local_picture_requested ? "requested" : "failed");
 
-          #ifndef ESPCONTROL_LOW_HEAP_COVER_ART
+          if (cover_art_wants_metadata) {
           std::function<void(esphome::StringRef)> handle_media_duration =
             [cover_entity, subscription_generation](esphome::StringRef duration) {
               if (!id(cover_art_screensaver_enabled).state ||
@@ -2342,7 +2363,7 @@ script:
             );
           }
           ha_get_attribute(cover_entity, std::string("media_position_updated_at"), handle_media_position_updated_at);
-          #endif
+          }
 
   - id: cover_art_playback_started
     mode: restart

@@ -423,8 +423,10 @@ switch:
       sorting_group_id: sg_screensaver
     on_turn_on:
       - script.execute: cover_art_lyrics_track_changed
+      - script.execute: cover_art_lyrics_apply_subscription_policy
     on_turn_off:
       - script.execute: cover_art_lyrics_clear
+      - script.execute: cover_art_lyrics_apply_subscription_policy
 
   - platform: template
     name: "${entity_screen_saver_hide_cover_art_external_input}"

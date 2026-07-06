@@ -5,22 +5,22 @@
 #include "esphome/core/helpers.h"
 
 #include <string>
-#include <vector>
 
 namespace esphome {
 namespace lyrics_fetch {
-
-struct LyricLine {
-  uint32_t time_ms;
-  std::string text;
-};
 
 /**
  * @brief Fetch time-synced lyrics for the current track from LRCLIB (lrclib.net).
  *
  * Track requests are debounced so rapid skips and out-of-order metadata updates
  * settle into a single HTTP GET. Responses are parsed from JSON + LRC into a
- * size-capped line table that can be queried by playback position.
+ * size-capped line table.
+ *
+ * All bulk data lives in PSRAM-preferred allocations (download buffer, lyric
+ * text arena, line entry table) so the component stays viable on devices with
+ * very little free internal RAM. A configurable internal-heap gate skips the
+ * fetch entirely when the device is momentarily too tight to open a TLS
+ * connection safely.
  */
 class LyricsFetch : public Component, public Parented<esphome::http_request::HttpRequestComponent> {
  public:
@@ -32,6 +32,10 @@ class LyricsFetch : public Component, public Parented<esphome::http_request::Htt
   void set_max_lines(int max_lines) { this->max_lines_ = max_lines < 1 ? 1 : (size_t) max_lines; }
   void set_max_response_bytes(int max_bytes) {
     this->max_response_bytes_ = max_bytes < 1024 ? 1024 : (size_t) max_bytes;
+  }
+  void set_debounce_ms(int debounce_ms) { this->debounce_ms_ = debounce_ms < 0 ? 0 : (uint32_t) debounce_ms; }
+  void set_min_internal_heap(int min_bytes) {
+    this->min_internal_heap_ = min_bytes < 0 ? 0 : (size_t) min_bytes;
   }
 
   /**
@@ -48,12 +52,12 @@ class LyricsFetch : public Component, public Parented<esphome::http_request::Htt
 
   /** A lookup finished and produced usable lyric lines or an instrumental flag. */
   bool ready() const { return this->state_ == State::READY; }
-  bool has_synced() const { return this->state_ == State::READY && !this->lines_.empty(); }
+  bool has_synced() const { return this->state_ == State::READY && this->entry_count_ > 0; }
   bool is_instrumental() const { return this->state_ == State::READY && this->instrumental_; }
-  size_t line_count() const { return this->lines_.size(); }
+  size_t line_count() const { return this->entry_count_; }
 
-  /** Text of line at index; empty string when out of range. */
-  const std::string &line_text(int index) const;
+  /** Text of line at index; empty string when out of range. Valid until the next track change. */
+  const char *line_text(int index) const;
 
   /** Index of the line active at the given playback position, or -1 before the first line. */
   int line_index_for(float position_s) const;
@@ -73,11 +77,18 @@ class LyricsFetch : public Component, public Parented<esphome::http_request::Htt
     EMPTY,
   };
 
+  struct LyricEntry {
+    uint32_t time_ms;
+    uint32_t text_offset;
+  };
+
   void begin_fetch_();
   void finish_with_result_(bool found);
   void fail_transient_();
   void end_connection_();
   void release_body_();
+  void release_lines_();
+  bool internal_heap_ok_() const;
   bool parse_response_();
   void parse_lrc_(const char *synced);
   std::string build_url_() const;
@@ -88,6 +99,8 @@ class LyricsFetch : public Component, public Parented<esphome::http_request::Htt
   std::string user_agent_{"EspControl"};
   size_t max_lines_{250};
   size_t max_response_bytes_{32768};
+  uint32_t debounce_ms_{1500};
+  size_t min_internal_heap_{20480};
 
   State state_{State::IDLE};
   std::string track_key_{};
@@ -96,17 +109,32 @@ class LyricsFetch : public Component, public Parented<esphome::http_request::Htt
   std::string album_{};
   int duration_s_{0};
   bool instrumental_{false};
-  std::vector<LyricLine> lines_{};
-  std::string body_{};
+
+  // PSRAM-preferred storage: raw response, then lyric text + line table.
+  RAMAllocator<uint8_t> body_allocator_{};
+  RAMAllocator<char> text_allocator_{};
+  RAMAllocator<LyricEntry> entry_allocator_{};
+  uint8_t *body_{nullptr};
+  size_t body_capacity_{0};
+  size_t body_used_{0};
+  char *text_arena_{nullptr};
+  size_t text_arena_capacity_{0};
+  size_t text_arena_used_{0};
+  LyricEntry *entries_{nullptr};
+  size_t entry_count_{0};
+
   uint32_t deadline_ms_{0};
   uint32_t last_data_ms_{0};
   int retry_count_{0};
+  int heap_wait_count_{0};
 
-  static constexpr uint32_t DEBOUNCE_MS = 1500;
   static constexpr uint32_t RETRY_DELAY_MS = 10000;
+  static constexpr uint32_t HEAP_WAIT_DELAY_MS = 5000;
   static constexpr uint32_t READ_STALL_TIMEOUT_MS = 10000;
   static constexpr size_t MAX_TOTAL_TEXT_BYTES = 8192;
+  static constexpr size_t MIN_INTERNAL_LARGEST_BLOCK = 4096;
   static constexpr int MAX_RETRIES = 1;
+  static constexpr int MAX_HEAP_WAITS = 3;
 };
 
 }  // namespace lyrics_fetch
