@@ -17,7 +17,6 @@ namespace esphome {
 namespace lyrics_fetch {
 
 static const char *const TAG = "lyrics_fetch";
-static const char *const LRCLIB_GET_URL = "https://lrclib.net/api/get";
 
 static const int HTTP_CODE_OK = 200;
 static const int HTTP_CODE_NOT_FOUND = 404;
@@ -176,7 +175,7 @@ int LyricsFetch::line_index_for(float position_s) const {
 }
 
 std::string LyricsFetch::build_url_() const {
-  std::string url = LRCLIB_GET_URL;
+  std::string url = this->base_url_;
   url += "?artist_name=" + url_encode(this->artist_);
   url += "&track_name=" + url_encode(this->title_);
   if (!this->album_.empty()) {
