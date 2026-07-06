@@ -24,8 +24,7 @@ The panel is polite to the lyrics service: it makes one lookup per song, waits f
 - **Internet access required.** The lyrics lookup goes to `lrclib.net` over HTTPS, so the panel needs internet access, not just local network access.
 - **Supported alphabets.** Lyrics render in the same character sets as track titles: Latin (including Central European), Cyrillic, Greek, and Hebrew. Languages such as Chinese, Japanese, Korean, Arabic, and Thai are not included in the panel fonts and will not display correctly.
 - **Square displays.** On square panels where track details normally disappear after a few seconds, the details stay on screen while synced lyrics are available so the lyrics remain readable.
-
-The 4-inch 4848S040 panel does not support lyrics; its memory is reserved for the artwork itself.
+- **On the 4-inch 4848S040**, lyrics are memory-aware: the panel only starts a lyrics lookup when it has enough free working memory, so on a busy panel an occasional track may skip its lyrics. Lyrics on this panel also show fewer lines per song than the larger displays.
 
 ::: info Song not matching?
 The lookup uses the exact title and artist your media player reports. If a song that should have lyrics is not matched, check what Home Assistant shows for `media_title` and `media_artist` on the media player entity - remixes, "feat." credits, and retitled versions sometimes differ from the database entry.

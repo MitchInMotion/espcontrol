@@ -11,6 +11,8 @@ CODEOWNERS = ["@jtenniswood"]
 CONF_USER_AGENT = "user_agent"
 CONF_MAX_LINES = "max_lines"
 CONF_MAX_RESPONSE_BYTES = "max_response_bytes"
+CONF_DEBOUNCE = "debounce"
+CONF_MIN_INTERNAL_HEAP = "min_internal_heap"
 CONF_ON_RESULT = "on_result"
 
 lyrics_fetch_ns = cg.esphome_ns.namespace("lyrics_fetch")
@@ -25,6 +27,10 @@ LYRICS_FETCH_SCHEMA = cv.Schema(
         cv.Optional(CONF_MAX_RESPONSE_BYTES, default=32768): cv.int_range(
             1024, 262144
         ),
+        cv.Optional(
+            CONF_DEBOUNCE, default="1500ms"
+        ): cv.positive_time_period_milliseconds,
+        cv.Optional(CONF_MIN_INTERNAL_HEAP, default=20480): cv.int_range(0, 131072),
         cv.Optional(CONF_ON_RESULT): automation.validate_automation({}),
     }
 ).extend(cv.COMPONENT_SCHEMA)
@@ -61,5 +67,7 @@ async def to_code(config):
     cg.add(var.set_user_agent(config[CONF_USER_AGENT]))
     cg.add(var.set_max_lines(config[CONF_MAX_LINES]))
     cg.add(var.set_max_response_bytes(config[CONF_MAX_RESPONSE_BYTES]))
+    cg.add(var.set_debounce_ms(config[CONF_DEBOUNCE].total_milliseconds))
+    cg.add(var.set_min_internal_heap(config[CONF_MIN_INTERNAL_HEAP]))
 
     await automation.build_callback_automations(var, config, _CALLBACK_AUTOMATIONS)
