@@ -28,6 +28,7 @@ class LyricsFetch : public Component, public Parented<esphome::http_request::Htt
   void dump_config() override;
   float get_setup_priority() const override { return setup_priority::LATE; }
 
+  void set_base_url(const std::string &base_url) { this->base_url_ = base_url; }
   void set_user_agent(const std::string &user_agent) { this->user_agent_ = user_agent; }
   void set_max_lines(int max_lines) { this->max_lines_ = max_lines < 1 ? 1 : (size_t) max_lines; }
   void set_max_response_bytes(int max_bytes) {
@@ -96,6 +97,7 @@ class LyricsFetch : public Component, public Parented<esphome::http_request::Htt
   CallbackManager<void(bool)> result_callback_{};
   std::shared_ptr<http_request::HttpContainer> downloader_{nullptr};
 
+  std::string base_url_{"https://lrclib.net/api/get"};
   std::string user_agent_{"EspControl"};
   size_t max_lines_{250};
   size_t max_response_bytes_{32768};

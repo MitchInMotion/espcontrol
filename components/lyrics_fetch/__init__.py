@@ -8,6 +8,7 @@ AUTO_LOAD = ["json"]
 DEPENDENCIES = ["http_request"]
 CODEOWNERS = ["@jtenniswood"]
 
+CONF_URL = "url"
 CONF_USER_AGENT = "user_agent"
 CONF_MAX_LINES = "max_lines"
 CONF_MAX_RESPONSE_BYTES = "max_response_bytes"
@@ -22,6 +23,7 @@ LYRICS_FETCH_SCHEMA = cv.Schema(
     {
         cv.Required(CONF_ID): cv.declare_id(LyricsFetch),
         cv.GenerateID(CONF_HTTP_REQUEST_ID): cv.use_id(HttpRequestComponent),
+        cv.Optional(CONF_URL, default="https://lrclib.net/api/get"): cv.url,
         cv.Optional(CONF_USER_AGENT, default="EspControl"): cv.string,
         cv.Optional(CONF_MAX_LINES, default=250): cv.int_range(10, 1000),
         cv.Optional(CONF_MAX_RESPONSE_BYTES, default=32768): cv.int_range(
@@ -64,6 +66,7 @@ async def to_code(config):
     await cg.register_component(var, config)
     await cg.register_parented(var, config[CONF_HTTP_REQUEST_ID])
 
+    cg.add(var.set_base_url(config[CONF_URL]))
     cg.add(var.set_user_agent(config[CONF_USER_AGENT]))
     cg.add(var.set_max_lines(config[CONF_MAX_LINES]))
     cg.add(var.set_max_response_bytes(config[CONF_MAX_RESPONSE_BYTES]))
