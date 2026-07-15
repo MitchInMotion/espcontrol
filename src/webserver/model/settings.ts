@@ -262,6 +262,7 @@ export interface BackupPanelSettingsState {
   mediaPlayerSleepPrevention: boolean;
   mediaPlayerSleepPreventionEntity: string;
   coverArtScreensaver: boolean;
+  coverArtLyrics: boolean;
   coverArtMediaPlayerEntity: string;
   coverArtAttributeConditions: string;
   coverArtDelay: unknown;
@@ -370,6 +371,7 @@ export function normalizeBackupPanelSettings(
     mediaPlayerSleepPrevention: !!settings.media_player_sleep_prevention,
     mediaPlayerSleepPreventionEntity: String(settings.media_player_sleep_prevention_entity || settings.cover_art_media_player_entity || ""),
     coverArtScreensaver: !!settings.cover_art_screensaver,
+    coverArtLyrics: !!settings.cover_art_lyrics,
     coverArtMediaPlayerEntity: String(settings.cover_art_media_player_entity || settings.media_player_sleep_prevention_entity || ""),
     coverArtAttributeConditions: String(settings.cover_art_attribute_conditions || settings.cover_art_conditions || ""),
     coverArtDelay: objectValue(settings, "cover_art_delay") != null ? settings.cover_art_delay : 10,

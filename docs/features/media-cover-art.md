@@ -17,6 +17,7 @@ You will find these controls in **Settings > Sleep & Schedule > Media Cover Art*
 - **Show After** - chooses whether cover art appears immediately or waits for the selected delay.
 - **After Touch, Show Again** - chooses how long cover art waits before returning after you dismiss it by touch.
 - **Show Track Details For** - controls how long track information is shown over the artwork on the 4-inch square displays.
+- **Show Lyrics** - shows time-synced lyrics with the track details while music plays. See [Lyrics](/features/lyrics).
 - **Advanced Options** - contains source and filtering controls you may not need every day.
 - **Hide for external source inputs** - hides cover art when the selected media player source is `TV` or `Line-in`.
 - **Advanced Filtering** - reveals **Only Show When**, which limits cover art to matching media player attributes, such as `app_id=com.apple.TVMusic` or `app_id=com.apple.TVMusic; media_content_type=music`.

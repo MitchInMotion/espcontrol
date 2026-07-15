@@ -72,6 +72,7 @@ substitutions:
   cover_art_panel_pad_right: "0"
   cover_art_panel_pad_row: "0"
   cover_art_title_font: "font_cover_art_title"
+  cover_art_title_font_small: "font_cover_art_title_small"
   cover_art_title_max_height: "260"
   cover_art_title_line_space: "-8"
   cover_art_artist_font: "font_cover_art_artist"
@@ -83,6 +84,9 @@ substitutions:
   cover_art_progress_height: "4"
   cover_art_text_color: "0xFFFFFF"
   cover_art_square_overlay: "false"
+  cover_art_lyrics_max_lines: "250"
+  cover_art_lyrics_max_response_bytes: "32768"
+  cover_art_lyrics_debounce: "1500ms"
   cover_art_live_image_updates: "false"
 
 packages:

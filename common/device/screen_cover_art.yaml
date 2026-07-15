@@ -123,6 +123,15 @@ globals:
   - id: cover_art_accent_b
     type: int
     initial_value: '0'
+  - id: cover_art_lyrics_last_index
+    type: int
+    initial_value: '-1'
+  - id: cover_art_lyrics_anchor_position
+    type: float
+    initial_value: '-1.0'
+  - id: cover_art_lyrics_anchor_millis
+    type: uint32_t
+    initial_value: '0'
 
 esphome:
   on_boot:
@@ -173,6 +182,16 @@ artwork_image:
     on_error:
       - script.execute: cover_art_download_failed
 
+lyrics_fetch:
+  id: lyrics_fetcher
+  http_request_id: http_req
+  user_agent: "EspControl/${firmware_version} (https://github.com/jtenniswood/espcontrol)"
+  max_lines: ${cover_art_lyrics_max_lines}
+  max_response_bytes: ${cover_art_lyrics_max_response_bytes}
+  debounce: ${cover_art_lyrics_debounce}
+  on_result:
+    - script.execute: cover_art_lyrics_apply
+
 interval:
   - interval: 5s
     then:
@@ -208,6 +227,18 @@ interval:
               #endif
           then:
             - script.execute: cover_art_refresh_progress
+
+  # Faster tick while synced lyrics are on screen so lines land close to their
+  # timestamps; the condition keeps this a cheap no-op the rest of the time.
+  - interval: 250ms
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return id(cover_art_screensaver_active) && id(cover_art_media_playing) &&
+                     id(cover_art_lyrics_enabled).state && id(lyrics_fetcher).has_synced();
+          then:
+            - script.execute: cover_art_lyrics_refresh
 
 lvgl:
   top_layer:
@@ -323,6 +354,27 @@ lvgl:
                       text_color: ${cover_art_text_color}
                       text_opa: 80%
                       text_align: left
+                  - label:
+                      id: cover_art_lyrics_current_label
+                      text: ""
+                      pad_top: 18
+                      width: 100%
+                      long_mode: wrap
+                      text_font: ${cover_art_artist_font}
+                      text_color: ${cover_art_text_color}
+                      text_align: left
+                      hidden: true
+                  - label:
+                      id: cover_art_lyrics_next_label
+                      text: ""
+                      pad_top: 6
+                      width: 100%
+                      long_mode: dot
+                      text_font: ${cover_art_artist_font}
+                      text_color: ${cover_art_text_color}
+                      text_opa: 50%
+                      text_align: left
+                      hidden: true
             - bar:
                 id: cover_art_progress_bar
                 align: bottom_mid
@@ -1183,6 +1235,22 @@ script:
           text: !lambda |-
             if (id(cover_art_title).empty()) return std::string("—");
             return id(cover_art_title);
+      # Shrink the title font when a long title would wrap to 3+ lines while
+      # synced lyrics need the vertical space below it; otherwise keep full size.
+      - lambda: |-
+          lv_obj_t *title = id(cover_art_title_label);
+          const lv_font_t *full = id(${cover_art_title_font})->get_lv_font();
+          lv_obj_set_style_text_font(title, full, LV_PART_MAIN);
+          if (id(cover_art_lyrics_enabled).state && id(lyrics_fetcher).has_synced()) {
+            lv_obj_update_layout(title);
+            int32_t line_h = lv_font_get_line_height(full);
+            int32_t line_space = lv_obj_get_style_text_line_space(title, LV_PART_MAIN);
+            int32_t step = line_h + line_space;
+            int lines = step > 0 ? (lv_obj_get_height(title) + line_space) / step : 1;
+            if (lines >= 3) {
+              lv_obj_set_style_text_font(title, id(${cover_art_title_font_small})->get_lv_font(), LV_PART_MAIN);
+            }
+          }
       - if:
           condition:
             lambda: 'return id(cover_art_external_input_active) || !id(cover_art_artist).empty();'
@@ -1297,6 +1365,105 @@ script:
             id(cover_art_last_progress_percent) = value;
             lv_bar_set_value(id(cover_art_progress_bar), value, LV_ANIM_OFF);
           }
+      - script.execute: cover_art_lyrics_refresh
+
+  - id: cover_art_lyrics_track_changed
+    mode: restart
+    then:
+      - lambda: |-
+          if (!id(cover_art_lyrics_enabled).state ||
+              !id(cover_art_screensaver_enabled).state) return;
+          bool changed = id(lyrics_fetcher).request_track(
+              id(cover_art_artist), id(cover_art_title), id(cover_art_album),
+              (int) id(cover_art_media_duration));
+          if (changed) {
+            id(cover_art_lyrics_last_index) = -1;
+            lv_label_set_text(id(cover_art_lyrics_current_label), "");
+            lv_label_set_text(id(cover_art_lyrics_next_label), "");
+            lv_obj_add_flag(id(cover_art_lyrics_current_label), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(id(cover_art_lyrics_next_label), LV_OBJ_FLAG_HIDDEN);
+          }
+
+  - id: cover_art_lyrics_apply_subscription_policy
+    mode: restart
+    then:
+      - lambda: |-
+          #ifdef ESPCONTROL_LOW_HEAP_COVER_ART
+          // Album/duration/position subscriptions follow the lyrics toggle on
+          // low-heap devices; force a full resubscribe to add or drop them.
+          id(cover_art_subscribed_entity).clear();
+          id(cover_art_resubscribe).execute();
+          #endif
+
+  - id: cover_art_lyrics_clear
+    mode: restart
+    then:
+      - lambda: |-
+          id(lyrics_fetcher).clear();
+          id(cover_art_lyrics_last_index) = -1;
+          lv_label_set_text(id(cover_art_lyrics_current_label), "");
+          lv_label_set_text(id(cover_art_lyrics_next_label), "");
+          lv_obj_add_flag(id(cover_art_lyrics_current_label), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_add_flag(id(cover_art_lyrics_next_label), LV_OBJ_FLAG_HIDDEN);
+
+  - id: cover_art_lyrics_apply
+    mode: restart
+    then:
+      - lambda: |-
+          bool enabled = id(cover_art_lyrics_enabled).state;
+          bool synced = enabled && id(lyrics_fetcher).has_synced();
+          bool instrumental = enabled && !synced && id(lyrics_fetcher).is_instrumental();
+          id(cover_art_lyrics_last_index) = -1;
+          lv_label_set_text(id(cover_art_lyrics_current_label), instrumental ? "Instrumental" : "");
+          lv_label_set_text(id(cover_art_lyrics_next_label), "");
+          if (synced || instrumental) {
+            lv_obj_clear_flag(id(cover_art_lyrics_current_label), LV_OBJ_FLAG_HIDDEN);
+          } else {
+            lv_obj_add_flag(id(cover_art_lyrics_current_label), LV_OBJ_FLAG_HIDDEN);
+          }
+          if (synced) {
+            lv_obj_clear_flag(id(cover_art_lyrics_next_label), LV_OBJ_FLAG_HIDDEN);
+          } else {
+            lv_obj_add_flag(id(cover_art_lyrics_next_label), LV_OBJ_FLAG_HIDDEN);
+          }
+      - if:
+          condition:
+            lambda: |-
+              return id(cover_art_lyrics_enabled).state && id(lyrics_fetcher).has_synced() &&
+                     id(cover_art_screensaver_active);
+          then:
+            # Re-evaluate the overlay so square-layout panels stay visible for lyrics.
+            - script.execute: cover_art_show_track_overlay
+            - script.execute: cover_art_lyrics_refresh
+
+  - id: cover_art_lyrics_refresh
+    mode: restart
+    then:
+      - lambda: |-
+          if (!id(cover_art_lyrics_enabled).state || !id(lyrics_fetcher).has_synced() ||
+              !id(cover_art_screensaver_active)) {
+            return;
+          }
+          // cover_art_media_position advances on the 1s progress tick; anchor it
+          // against millis() so line changes land between ticks as well.
+          float base = id(cover_art_media_position);
+          uint32_t now_ms = millis();
+          if (base != id(cover_art_lyrics_anchor_position)) {
+            id(cover_art_lyrics_anchor_position) = base;
+            id(cover_art_lyrics_anchor_millis) = now_ms;
+          }
+          float position = base;
+          if (id(cover_art_media_playing)) {
+            position += (float)(now_ms - id(cover_art_lyrics_anchor_millis)) / 1000.0f;
+          }
+          int index = id(lyrics_fetcher).line_index_for(position + 0.4f);
+          if (index == id(cover_art_lyrics_last_index)) return;
+          id(cover_art_lyrics_last_index) = index;
+          const char *current = id(lyrics_fetcher).line_text(index);
+          const char *next = id(lyrics_fetcher).line_text(index + 1);
+          lv_label_set_text(id(cover_art_lyrics_current_label),
+                            index < 0 || current[0] == '\0' ? "…" : current);
+          lv_label_set_text(id(cover_art_lyrics_next_label), next);
 
   - id: cover_art_show_track_overlay
     mode: restart
@@ -1324,7 +1491,8 @@ script:
                   lambda: |-
                     return ${cover_art_square_overlay} &&
                            id(cover_art_image_available) &&
-                           id(cover_art_track_overlay_duration).state == 0;
+                           id(cover_art_track_overlay_duration).state == 0 &&
+                           !(id(cover_art_lyrics_enabled).state && id(lyrics_fetcher).has_synced());
                 then:
                   - lvgl.widget.hide: cover_art_accent_overlay
                   - lvgl.widget.hide: cover_art_track_panel
@@ -1335,12 +1503,17 @@ script:
                   - lvgl.widget.show: cover_art_track_panel
                   - if:
                       condition:
-                        lambda: 'return ${cover_art_square_overlay} && id(cover_art_track_overlay_duration).state > 0;'
+                        lambda: |-
+                          return ${cover_art_square_overlay} && id(cover_art_track_overlay_duration).state > 0 &&
+                                 !(id(cover_art_lyrics_enabled).state && id(lyrics_fetcher).has_synced());
                       then:
                         - delay: !lambda 'return (uint32_t)(id(cover_art_track_overlay_duration).state * 1000);'
                         - if:
                             condition:
-                              lambda: 'return id(cover_art_screensaver_active) && id(cover_art_image_available) && ${cover_art_square_overlay};'
+                              lambda: |-
+                                return id(cover_art_screensaver_active) && id(cover_art_image_available) &&
+                                       ${cover_art_square_overlay} &&
+                                       !(id(cover_art_lyrics_enabled).state && id(lyrics_fetcher).has_synced());
                             then:
                               - lvgl.widget.hide: cover_art_accent_overlay
                               - lvgl.widget.hide: cover_art_track_panel
@@ -1682,6 +1855,18 @@ script:
           }
           id(cover_art_api_wait_logged) = false;
           id(cover_art_empty_entity_logged) = false;
+          #ifdef ESPCONTROL_LOW_HEAP_COVER_ART
+          // Lyrics on the low-heap S3 read the playback position from the shared
+          // media progress state instead of a dedicated cover-art subscription.
+          // Make sure that shared state exists and tracks progress for the chosen
+          // entity, even without a media card for it, so lyrics stay in sync.
+          if (id(cover_art_lyrics_enabled).state) {
+            MediaPlaybackState *lyrics_progress = media_playback_ensure_state(cover_entity);
+            if (lyrics_progress != nullptr) {
+              media_playback_subscribe_progress(lyrics_progress);
+            }
+          }
+          #endif
           const bool already_subscribed = cover_entity == id(cover_art_subscribed_entity);
           if (!already_subscribed) {
             ha_reset_subscription_callbacks(HA_SUBSCRIPTION_SCOPE_COVER_ART);
@@ -1770,6 +1955,7 @@ script:
               if (next == id(cover_art_title)) return;
               id(cover_art_title) = next;
               mark_artwork_refresh_needed();
+              id(cover_art_lyrics_track_changed).execute();
               id(cover_art_sync_track_text).execute();
               if (id(cover_art_screensaver_active)) {
                 id(cover_art_show_track_overlay).execute();
@@ -1804,6 +1990,7 @@ script:
               if (next == id(cover_art_artist)) return;
               id(cover_art_artist) = next;
               mark_artwork_refresh_needed();
+              id(cover_art_lyrics_track_changed).execute();
               id(cover_art_sync_track_text).execute();
               if (id(cover_art_screensaver_active)) {
                 id(cover_art_show_track_overlay).execute();
@@ -2117,6 +2304,7 @@ script:
               if (std::fabs(next_duration - id(cover_art_media_duration)) < 0.05f) return;
               id(cover_art_media_duration) = next_duration;
               id(cover_art_last_progress_percent) = -1;
+              id(cover_art_lyrics_track_changed).execute();
               if (id(cover_art_screensaver_active)) id(cover_art_refresh_progress).execute();
             };
           if (!already_subscribed) {

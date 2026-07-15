@@ -55,6 +55,7 @@ function exportConfig() {
       media_player_sleep_prevention: state.mediaPlayerSleepPreventionOn,
       media_player_sleep_prevention_entity: state.mediaPlayerSleepPreventionEntity || state.coverArtMediaPlayerEntity,
       cover_art_screensaver: state.coverArtScreensaverOn,
+      cover_art_lyrics: state.coverArtLyricsOn,
       cover_art_media_player_entity: state.coverArtMediaPlayerEntity,
       cover_art_attribute_conditions: state.coverArtAttributeConditions,
       cover_art_delay: state.coverArtDelay,
@@ -236,6 +237,7 @@ function importConfig() {
         postMediaPlayerSleepPrevention(importedSettings.mediaPlayerSleepPrevention);
         postMediaPlayerSleepPreventionEntity(importedSettings.mediaPlayerSleepPreventionEntity);
         postCoverArtScreensaver(importedSettings.coverArtScreensaver);
+        postSwitch(entityName("screen_saver_cover_art_lyrics"), importedSettings.coverArtLyrics);
         postCoverArtMediaPlayerEntity(importedSettings.coverArtMediaPlayerEntity);
         postCoverArtConditions(importedSettings.coverArtAttributeConditions);
         postCoverArtDelay(importedSettings.coverArtDelay);
@@ -287,6 +289,7 @@ function importConfig() {
         state.mediaPlayerSleepPreventionOn = importedSettings.mediaPlayerSleepPrevention;
         state.mediaPlayerSleepPreventionEntity = importedSettings.mediaPlayerSleepPreventionEntity;
         state.coverArtScreensaverOn = importedSettings.coverArtScreensaver;
+        state.coverArtLyricsOn = importedSettings.coverArtLyrics;
         state.coverArtMediaPlayerEntity = importedSettings.coverArtMediaPlayerEntity;
         state.coverArtAttributeConditions = importedSettings.coverArtAttributeConditions;
         state.coverArtDelay = importedSettings.coverArtDelay;

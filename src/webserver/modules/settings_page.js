@@ -36,6 +36,10 @@ function coverArtTrackOverlayDurationSupported() {
   return !!(CFG && CFG.coverArtSquareOverlay);
 }
 
+function coverArtLyricsSupported() {
+  return !(CFG && CFG.coverArtLyrics === false);
+}
+
 function infoPanel(id, text) {
   var panel = document.createElement("div");
   panel.className = "sp-info-panel";
@@ -729,6 +733,19 @@ function buildSettingsPage(parent) {
       els.setCoverArtTrackOverlayDuration = trackOverlaySelect;
     }
 
+    if (coverArtLyricsSupported()) {
+      var coverArtLyricsToggle = toggleRow(
+        "Show Lyrics",
+        "sp-set-ss-cover-art-lyrics",
+        state.coverArtLyricsOn);
+      coverArtOnlyOptions.appendChild(coverArtLyricsToggle.row);
+      coverArtLyricsToggle.input.addEventListener("change", function () {
+        state.coverArtLyricsOn = this.checked;
+        postSwitch(entityName("screen_saver_cover_art_lyrics"), state.coverArtLyricsOn);
+      });
+      els.setCoverArtLyricsToggle = coverArtLyricsToggle.input;
+    }
+
     var coverArtHideExternalInputToggle = toggleRow(
       "Hide for external source inputs",
       "sp-set-ss-cover-art-hide-external-input",
@@ -1266,6 +1283,9 @@ function syncCoverArtScreensaverUi() {
       els.setCoverArtTrackOverlayDuration,
       value,
       value < 0 ? "Always" : value > 0 ? formatDuration(value) : "Never");
+  }
+  if (els.setCoverArtLyricsToggle) {
+    els.setCoverArtLyricsToggle.checked = !!state.coverArtLyricsOn;
   }
   if (els.setCoverArtHideExternalInputToggle) {
     els.setCoverArtHideExternalInputToggle.checked = !!state.coverArtHideExternalInputOn;
