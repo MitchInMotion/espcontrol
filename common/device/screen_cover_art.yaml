@@ -1219,6 +1219,22 @@ script:
           text: !lambda |-
             if (id(cover_art_title).empty()) return std::string("—");
             return id(cover_art_title);
+      # Shrink the title font when a long title would wrap to 3+ lines while
+      # synced lyrics need the vertical space below it; otherwise keep full size.
+      - lambda: |-
+          lv_obj_t *title = id(cover_art_title_label);
+          const lv_font_t *full = id(${cover_art_title_font})->get_lv_font();
+          lv_obj_set_style_text_font(title, full, LV_PART_MAIN);
+          if (id(cover_art_lyrics_enabled).state && id(lyrics_fetcher).has_synced()) {
+            lv_obj_update_layout(title);
+            int32_t line_h = lv_font_get_line_height(full);
+            int32_t line_space = lv_obj_get_style_text_line_space(title, LV_PART_MAIN);
+            int32_t step = line_h + line_space;
+            int lines = step > 0 ? (lv_obj_get_height(title) + line_space) / step : 1;
+            if (lines >= 3) {
+              lv_obj_set_style_text_font(title, id(${cover_art_title_font_small})->get_lv_font(), LV_PART_MAIN);
+            }
+          }
       - if:
           condition:
             lambda: 'return !id(cover_art_artist).empty();'
