@@ -66,6 +66,7 @@ substitutions:
   cover_art_panel_pad_right: "0"
   cover_art_panel_pad_row: "0"
   cover_art_title_font: "font_cover_art_title"
+  cover_art_title_font_small: "font_cover_art_title_small"
   cover_art_title_max_height: "130"
   cover_art_title_line_space: "0"
   cover_art_artist_font: "font_cover_art_artist"
