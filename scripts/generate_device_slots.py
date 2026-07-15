@@ -135,6 +135,9 @@ def cover_art_substitution_lines(device: dict) -> list[str]:
             "cover_art_progress_height": "4",
             "cover_art_text_color": "0xFFFFFF",
             "cover_art_square_overlay": "true",
+            "cover_art_lyrics_max_lines": "100",
+            "cover_art_lyrics_max_response_bytes": "16384",
+            "cover_art_lyrics_debounce": "3000ms",
             "cover_art_live_image_updates": "false",
         },
         "esp32-p4-86": {
@@ -169,6 +172,9 @@ def cover_art_substitution_lines(device: dict) -> list[str]:
             "cover_art_progress_height": "4",
             "cover_art_text_color": "0xFFFFFF",
             "cover_art_square_overlay": "true",
+            "cover_art_lyrics_max_lines": "250",
+            "cover_art_lyrics_max_response_bytes": "32768",
+            "cover_art_lyrics_debounce": "1500ms",
             "cover_art_live_image_updates": "false",
         },
         "guition-esp32-p4-jc4880p443": {
@@ -203,6 +209,9 @@ def cover_art_substitution_lines(device: dict) -> list[str]:
             "cover_art_progress_height": "4",
             "cover_art_text_color": "0xFFFFFF",
             "cover_art_square_overlay": "false",
+            "cover_art_lyrics_max_lines": "250",
+            "cover_art_lyrics_max_response_bytes": "32768",
+            "cover_art_lyrics_debounce": "1500ms",
             "cover_art_live_image_updates": "false",
         },
         "guition-esp32-p4-jc8012p4a1": {
@@ -237,6 +246,9 @@ def cover_art_substitution_lines(device: dict) -> list[str]:
             "cover_art_progress_height": "4",
             "cover_art_text_color": "0xFFF5E0",
             "cover_art_square_overlay": "false",
+            "cover_art_lyrics_max_lines": "250",
+            "cover_art_lyrics_max_response_bytes": "32768",
+            "cover_art_lyrics_debounce": "1500ms",
             "cover_art_live_image_updates": "false",
         },
         "guition-esp32-p4-jc1060p470": {
@@ -271,6 +283,9 @@ def cover_art_substitution_lines(device: dict) -> list[str]:
             "cover_art_progress_height": "4",
             "cover_art_text_color": "0xFFFFFF",
             "cover_art_square_overlay": "false",
+            "cover_art_lyrics_max_lines": "250",
+            "cover_art_lyrics_max_response_bytes": "32768",
+            "cover_art_lyrics_debounce": "1500ms",
             "cover_art_live_image_updates": "false",
         },
     }
