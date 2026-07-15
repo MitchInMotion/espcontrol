@@ -1855,6 +1855,18 @@ script:
           }
           id(cover_art_api_wait_logged) = false;
           id(cover_art_empty_entity_logged) = false;
+          #ifdef ESPCONTROL_LOW_HEAP_COVER_ART
+          // Lyrics on the low-heap S3 read the playback position from the shared
+          // media progress state instead of a dedicated cover-art subscription.
+          // Make sure that shared state exists and tracks progress for the chosen
+          // entity, even without a media card for it, so lyrics stay in sync.
+          if (id(cover_art_lyrics_enabled).state) {
+            MediaPlaybackState *lyrics_progress = media_playback_ensure_state(cover_entity);
+            if (lyrics_progress != nullptr) {
+              media_playback_subscribe_progress(lyrics_progress);
+            }
+          }
+          #endif
           const bool already_subscribed = cover_entity == id(cover_art_subscribed_entity);
           if (!already_subscribed) {
             ha_reset_subscription_callbacks(HA_SUBSCRIPTION_SCOPE_COVER_ART);
