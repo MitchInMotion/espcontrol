@@ -520,24 +520,58 @@ function githubSyncButtonResult(btn, ok, label) {
   }, 3500);
 }
 
+// Stable, key-sorted stringify so two configs that differ only in key order
+// still compare equal (arrays keep their order — button order is significant).
+function githubStableStringify(value) {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) {
+    return "[" + value.map(githubStableStringify).join(",") + "]";
+  }
+  var keys = Object.keys(value).sort();
+  return "{" + keys.map(function (k) {
+    return JSON.stringify(k) + ":" + githubStableStringify(value[k]);
+  }).join(",") + "}";
+}
+
+// Signature of a backup that ignores the volatile exported_at timestamp, so an
+// unchanged configuration produces the same signature on every Apply.
+function githubConfigSignature(data) {
+  if (!data || typeof data !== "object") return "";
+  var copy = {};
+  for (var k in data) {
+    if (k !== "exported_at" && Object.prototype.hasOwnProperty.call(data, k)) copy[k] = data[k];
+  }
+  return githubStableStringify(copy);
+}
+
 function githubSyncPush(btn) {
   var cfg = githubSyncResolve();
   if (!cfg) return Promise.resolve(false);
   githubSyncButtonBusy(btn, "Pushing…");
   var apiUrl = "https://api.github.com/repos/" + cfg.repo + "/contents/" + githubEncodePath(cfg.path);
-  var content = githubB64Encode(JSON.stringify(buildBackupData(), null, 2));
+  var data = buildBackupData();
   return githubApiRequest("GET", apiUrl + "?ref=" + encodeURIComponent(cfg.branch), cfg.token).then(function (existing) {
+    // Skip the commit when the repo already holds an identical config.
+    if (existing && existing.content) {
+      var remote = null;
+      try { remote = JSON.parse(githubB64Decode(existing.content)); } catch (_) { remote = null; }
+      if (remote && githubConfigSignature(remote) === githubConfigSignature(data)) {
+        showBanner("GitHub already up to date — no changes to push", "success");
+        githubSyncButtonResult(btn, true, "Up to date");
+        return "unchanged";
+      }
+    }
     var payload = {
       message: "Update panel config " + new Date().toISOString(),
-      content: content,
+      content: githubB64Encode(JSON.stringify(data, null, 2)),
       branch: cfg.branch,
     };
     if (existing && existing.sha) payload.sha = existing.sha;
-    return githubApiRequest("PUT", apiUrl, cfg.token, payload);
-  }).then(function () {
-    showBanner("Configuration pushed to GitHub", "success");
-    githubSyncButtonResult(btn, true, "Pushed ✓");
-    return true;
+    return githubApiRequest("PUT", apiUrl, cfg.token, payload).then(function () {
+      showBanner("Configuration pushed to GitHub", "success");
+      githubSyncButtonResult(btn, true, "Pushed ✓");
+      return true;
+    });
   }).catch(function (err) {
     showBanner("Push to GitHub failed: " + ((err && err.message) || "unknown error"), "error");
     githubSyncButtonResult(btn, false, "Push failed");
