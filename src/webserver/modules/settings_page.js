@@ -1002,12 +1002,12 @@ function buildSettingsPage(parent) {
   var githubPushBtn = document.createElement("button");
   githubPushBtn.className = "sp-backup-btn";
   githubPushBtn.innerHTML = '<span class="mdi mdi-cloud-upload"></span>Push to GitHub';
-  githubPushBtn.addEventListener("click", githubSyncPush);
+  githubPushBtn.addEventListener("click", function () { githubSyncPush(githubPushBtn); });
   githubRow.appendChild(githubPushBtn);
   var githubImportBtn = document.createElement("button");
   githubImportBtn.className = "sp-backup-btn";
   githubImportBtn.innerHTML = '<span class="mdi mdi-cloud-download"></span>Import from GitHub';
-  githubImportBtn.addEventListener("click", githubSyncImport);
+  githubImportBtn.addEventListener("click", function () { githubSyncImport(githubImportBtn); });
   githubRow.appendChild(githubImportBtn);
   backupBody.appendChild(githubRow);
 

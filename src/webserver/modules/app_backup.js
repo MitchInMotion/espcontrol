@@ -484,12 +484,49 @@ function githubSyncResolve() {
   };
 }
 
-function githubSyncPush() {
+// True when repo (owner/repo) and token are both filled in — used to decide
+// whether an "Apply Configuration" press should also auto-push to GitHub.
+function githubSyncIsConfigured() {
+  var cfg = githubSyncLoadConfig();
+  var repo = (cfg.repo || "").trim();
+  var token = (cfg.token || "").trim();
+  return repo.indexOf("/") > 0 && !!token;
+}
+
+// Inline button feedback so the result is visible right where the user clicked
+// (the top banner is easy to miss when scrolled down to the Backup card).
+function githubSyncButtonBusy(btn, label) {
+  if (!btn) return;
+  if (btn.getAttribute("data-sync-original") == null) {
+    btn.setAttribute("data-sync-original", btn.innerHTML);
+  }
+  clearTimeout(btn._syncResetTimer);
+  btn.disabled = true;
+  btn.innerHTML = '<span class="mdi mdi-loading mdi-spin"></span>' + label;
+}
+
+function githubSyncButtonResult(btn, ok, label) {
+  if (!btn) return;
+  var original = btn.getAttribute("data-sync-original");
+  btn.disabled = false;
+  btn.style.color = ok ? "#1a7f37" : "#cf222e";
+  btn.innerHTML = '<span class="mdi ' + (ok ? "mdi-check-circle" : "mdi-alert-circle") +
+    '"></span>' + label;
+  clearTimeout(btn._syncResetTimer);
+  btn._syncResetTimer = setTimeout(function () {
+    btn.style.color = "";
+    if (original != null) btn.innerHTML = original;
+    btn.removeAttribute("data-sync-original");
+  }, 3500);
+}
+
+function githubSyncPush(btn) {
   var cfg = githubSyncResolve();
-  if (!cfg) return;
+  if (!cfg) return Promise.resolve(false);
+  githubSyncButtonBusy(btn, "Pushing…");
   var apiUrl = "https://api.github.com/repos/" + cfg.repo + "/contents/" + githubEncodePath(cfg.path);
   var content = githubB64Encode(JSON.stringify(buildBackupData(), null, 2));
-  githubApiRequest("GET", apiUrl + "?ref=" + encodeURIComponent(cfg.branch), cfg.token).then(function (existing) {
+  return githubApiRequest("GET", apiUrl + "?ref=" + encodeURIComponent(cfg.branch), cfg.token).then(function (existing) {
     var payload = {
       message: "Update panel config " + new Date().toISOString(),
       content: content,
@@ -499,14 +536,19 @@ function githubSyncPush() {
     return githubApiRequest("PUT", apiUrl, cfg.token, payload);
   }).then(function () {
     showBanner("Configuration pushed to GitHub", "success");
+    githubSyncButtonResult(btn, true, "Pushed ✓");
+    return true;
   }).catch(function (err) {
     showBanner("Push to GitHub failed: " + ((err && err.message) || "unknown error"), "error");
+    githubSyncButtonResult(btn, false, "Push failed");
+    return false;
   });
 }
 
-function githubSyncImport() {
+function githubSyncImport(btn) {
   var cfg = githubSyncResolve();
   if (!cfg) return;
+  githubSyncButtonBusy(btn, "Importing…");
   var apiUrl = "https://api.github.com/repos/" + cfg.repo + "/contents/" +
     githubEncodePath(cfg.path) + "?ref=" + encodeURIComponent(cfg.branch);
   githubApiRequest("GET", apiUrl, cfg.token).then(function (file) {
@@ -519,10 +561,15 @@ function githubSyncImport() {
     }
     return applyBackupData(data);
   }).then(function (ok) {
-    if (ok === false) return;
+    if (ok === false) {
+      githubSyncButtonResult(btn, false, "Import failed");
+      return;
+    }
+    githubSyncButtonResult(btn, true, "Imported ✓");
     showBanner("Configuration imported — reloading…", "success");
     setTimeout(function () { window.location.reload(); }, 1500);
   }).catch(function (err) {
     showBanner("Import from GitHub failed: " + ((err && err.message) || "unknown error"), "error");
+    githubSyncButtonResult(btn, false, "Import failed");
   });
 }

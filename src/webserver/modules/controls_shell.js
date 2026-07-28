@@ -182,6 +182,12 @@ function buildApplyBar() {
     if (document.activeElement && document.activeElement.blur) {
       document.activeElement.blur();
     }
+    // When GitHub sync is fully configured, applying the configuration also
+    // commits the current config to the repo (browser -> GitHub, independent of
+    // the device reboot below). Fires before the lock so its banner is visible.
+    if (typeof githubSyncIsConfigured === "function" && githubSyncIsConfigured()) {
+      githubSyncPush();
+    }
     setConfigLocked(true, "Restarting device\u2026");
     setTimeout(function () {
       postButtonPress("Apply Configuration").then(function (response) {
