@@ -133,7 +133,7 @@ class LyricsFetch : public Component, public Parented<esphome::http_request::Htt
   static constexpr uint32_t RETRY_DELAY_MS = 10000;
   static constexpr uint32_t HEAP_WAIT_DELAY_MS = 5000;
   static constexpr uint32_t READ_STALL_TIMEOUT_MS = 10000;
-  static constexpr size_t MAX_TOTAL_TEXT_BYTES = 8192;
+  static constexpr size_t MAX_TOTAL_TEXT_BYTES = 16384;
   static constexpr size_t MIN_INTERNAL_LARGEST_BLOCK = 4096;
   static constexpr int MAX_RETRIES = 1;
   static constexpr int MAX_HEAP_WAITS = 3;
