@@ -1262,7 +1262,10 @@ script:
           // the time label and progress bar below.
           float duration = id(cover_art_media_duration);
           float position = id(cover_art_media_position);
-          auto now = id(panel_time).now();
+          // Interpolate against Home Assistant's clock — the same clock that
+          // stamped media_position_updated_at — so a skew between the panel's
+          // SNTP time and HA's host clock cannot push the lyrics out of sync.
+          auto now = panel_time_or_fallback(id(homeassistant_time).now(), id(panel_time).now());
 
           if (id(cover_art_media_playing) && now.is_valid()) {
             if (id(cover_art_position_anchor_epoch) != 0) {
@@ -1849,7 +1852,7 @@ script:
                        cover_entity.c_str(), state_text.c_str(),
                        id(cover_art_screensaver_active) ? "true" : "false",
                        id(cover_art_media_playing) ? "true" : "false");
-              auto now = id(panel_time).now();
+              auto now = panel_time_or_fallback(id(homeassistant_time).now(), id(panel_time).now());
               if (playing) {
                 bool was_playing = id(cover_art_media_playing);
                 id(cover_art_media_playing) = true;
@@ -2265,7 +2268,7 @@ script:
               if (next_position < 0.0f) next_position = 0.0f;
               id(cover_art_position_anchor) = next_position;
               id(cover_art_media_position) = next_position;
-              auto now = id(panel_time).now();
+              auto now = panel_time_or_fallback(id(homeassistant_time).now(), id(panel_time).now());
               if (id(cover_art_position_anchor_epoch) != 0) {
                 id(cover_art_last_position_timestamp) = id(cover_art_position_anchor_epoch);
               } else {
