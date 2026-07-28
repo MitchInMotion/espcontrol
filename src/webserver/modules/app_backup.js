@@ -20,8 +20,8 @@ function backupExportFileName(value) {
     backupExportFileDate(date) + ".json";
 }
 
-function exportConfig() {
-  var data = createBackupConfig({
+function buildBackupData() {
+  return createBackupConfig({
     device: DEVICE_ID,
     slots: NUM_SLOTS,
     exported_at: new Date().toISOString(),
@@ -91,7 +91,10 @@ function exportConfig() {
       schedule_clock_text_color: normalizeHexColor(state.scheduleClockTextColor, "FFFFFF"),
     },
   });
+}
 
+function exportConfig() {
+  var data = buildBackupData();
   var json = JSON.stringify(data, null, 2);
   var blob = new Blob([json], { type: "application/json" });
   var url = URL.createObjectURL(blob);
@@ -110,7 +113,6 @@ function importConfig() {
   input.type = "file";
   input.accept = ".json";
   input.style.display = "none";
-  var importPostThrottleMs = 75;
 
   function cleanupInput() {
     if (input.parentNode) input.parentNode.removeChild(input);
@@ -134,14 +136,27 @@ function importConfig() {
         cleanupInput();
         return;
       }
+      cleanupInput();
+      applyBackupData(data);
+    };
+    reader.readAsText(input.files[0]);
+  });
 
-      var backupPlan;
+  document.body.appendChild(input);
+  input.click();
+}
+
+// Apply a parsed backup object to the device and the UI. Returns a promise
+// that resolves to true when every setting posted without error.
+function applyBackupData(data) {
+  var importPostThrottleMs = 75;
+
+  var backupPlan;
       try {
         backupPlan = planBackupImport(data, { device: DEVICE_ID, slots: NUM_SLOTS });
       } catch (e) {
         showBanner(e.backupMessage || "Invalid config file \u2014 missing required fields", "error");
-        cleanupInput();
-        return;
+        return Promise.reject(e);
       }
       for (var warningIdx = 0; warningIdx < backupPlan.warnings.length; warningIdx++) {
         showBanner(backupPlan.warnings[warningIdx], "warning");
@@ -373,14 +388,141 @@ function importConfig() {
       renderButtonSettings();
       switchTab("screen");
       setPostThrottle(0);
-      postQueueIdle().then(function () {
-        if (!postQueueHadError()) showBanner("Configuration imported successfully", "success");
+      return postQueueIdle().then(function () {
+        var ok = !postQueueHadError();
+        if (ok) showBanner("Configuration imported successfully", "success");
+        return ok;
       });
-      cleanupInput();
-    };
-    reader.readAsText(input.files[0]);
-  });
+}
 
-  document.body.appendChild(input);
-  input.click();
+// ── GitHub sync ────────────────────────────────────────────────────────
+// The token lives only in this browser's localStorage; it goes straight from
+// the browser to api.github.com over HTTPS and never reaches the panel.
+
+var GITHUB_SYNC_LS_KEY = "espcontrol.githubSync";
+
+function githubSyncLoadConfig() {
+  try {
+    var raw = window.localStorage.getItem(GITHUB_SYNC_LS_KEY);
+    return raw ? (JSON.parse(raw) || {}) : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function githubSyncSaveConfig(cfg) {
+  try {
+    window.localStorage.setItem(GITHUB_SYNC_LS_KEY, JSON.stringify(cfg || {}));
+  } catch (_) {}
+}
+
+function githubSyncDefaultPath() {
+  var slug = (typeof DEVICE_ID !== "undefined" && DEVICE_ID) ? DEVICE_ID : "espcontrol";
+  return slug + ".json";
+}
+
+function githubB64Encode(text) {
+  var bytes = new TextEncoder().encode(text);
+  var binary = "";
+  for (var i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
+function githubB64Decode(b64) {
+  var binary = atob(String(b64).replace(/\s+/g, ""));
+  var bytes = new Uint8Array(binary.length);
+  for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function githubEncodePath(path) {
+  return String(path).split("/").map(function (segment) {
+    return encodeURIComponent(segment);
+  }).join("/");
+}
+
+function githubApiRequest(method, url, token, body) {
+  return fetch(url, {
+    method: method,
+    headers: {
+      "Authorization": "Bearer " + token,
+      "Accept": "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  }).then(function (resp) {
+    if (resp.status === 404 && method === "GET") return null;
+    return resp.json().then(function (json) {
+      if (!resp.ok) {
+        throw new Error((json && json.message) ? json.message : ("HTTP " + resp.status));
+      }
+      return json;
+    }, function () {
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      return null;
+    });
+  });
+}
+
+function githubSyncResolve() {
+  var cfg = githubSyncLoadConfig();
+  var repo = (cfg.repo || "").trim();
+  var token = (cfg.token || "").trim();
+  if (!repo || repo.indexOf("/") < 0) {
+    showBanner("Enter a valid repository (owner/repo) under GitHub sync first", "error");
+    return null;
+  }
+  if (!token) {
+    showBanner("Enter a GitHub token under GitHub sync first", "error");
+    return null;
+  }
+  return {
+    repo: repo,
+    token: token,
+    path: (cfg.path || "").trim() || githubSyncDefaultPath(),
+    branch: (cfg.branch || "").trim() || "main",
+  };
+}
+
+function githubSyncPush() {
+  var cfg = githubSyncResolve();
+  if (!cfg) return;
+  var apiUrl = "https://api.github.com/repos/" + cfg.repo + "/contents/" + githubEncodePath(cfg.path);
+  var content = githubB64Encode(JSON.stringify(buildBackupData(), null, 2));
+  githubApiRequest("GET", apiUrl + "?ref=" + encodeURIComponent(cfg.branch), cfg.token).then(function (existing) {
+    var payload = {
+      message: "Update panel config " + new Date().toISOString(),
+      content: content,
+      branch: cfg.branch,
+    };
+    if (existing && existing.sha) payload.sha = existing.sha;
+    return githubApiRequest("PUT", apiUrl, cfg.token, payload);
+  }).then(function () {
+    showBanner("Configuration pushed to GitHub", "success");
+  }).catch(function (err) {
+    showBanner("Push to GitHub failed: " + ((err && err.message) || "unknown error"), "error");
+  });
+}
+
+function githubSyncImport() {
+  var cfg = githubSyncResolve();
+  if (!cfg) return;
+  var apiUrl = "https://api.github.com/repos/" + cfg.repo + "/contents/" +
+    githubEncodePath(cfg.path) + "?ref=" + encodeURIComponent(cfg.branch);
+  githubApiRequest("GET", apiUrl, cfg.token).then(function (file) {
+    if (!file || !file.content) throw new Error("Backup file not found in the repository");
+    var data;
+    try {
+      data = JSON.parse(githubB64Decode(file.content));
+    } catch (_) {
+      throw new Error("Backup file is not valid JSON");
+    }
+    return applyBackupData(data);
+  }).then(function (ok) {
+    if (ok === false) return;
+    showBanner("Configuration imported — reloading…", "success");
+    setTimeout(function () { window.location.reload(); }, 1500);
+  }).catch(function (err) {
+    showBanner("Import from GitHub failed: " + ((err && err.message) || "unknown error"), "error");
+  });
 }

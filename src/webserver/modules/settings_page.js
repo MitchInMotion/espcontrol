@@ -963,6 +963,54 @@ function buildSettingsPage(parent) {
   backupRow.appendChild(importBtn);
 
   backupBody.appendChild(backupRow);
+
+  // GitHub sync — repo/path/branch/token are kept in this browser only; the
+  // token is sent straight to GitHub over HTTPS and never reaches the panel.
+  var githubHeading = document.createElement("div");
+  githubHeading.className = "sp-field-label";
+  githubHeading.textContent = "GitHub sync";
+  backupBody.appendChild(githubHeading);
+
+  var githubSyncCfg = githubSyncLoadConfig();
+  function githubSyncField(labelText, id, type, placeholder, key) {
+    var field = document.createElement("div");
+    field.className = "sp-field";
+    field.appendChild(fieldLabel(labelText, id));
+    var inp = document.createElement("input");
+    inp.className = "sp-input";
+    inp.id = id;
+    inp.type = type;
+    if (placeholder) inp.placeholder = placeholder;
+    if (type === "password") inp.autocomplete = "off";
+    inp.value = githubSyncCfg[key] || "";
+    inp.addEventListener("change", function () {
+      var cfg = githubSyncLoadConfig();
+      cfg[key] = this.value.trim();
+      githubSyncSaveConfig(cfg);
+    });
+    field.appendChild(inp);
+    backupBody.appendChild(field);
+  }
+
+  githubSyncField("Repository (owner/repo)", "sp-gh-repo", "text", "user/my-panel-config", "repo");
+  githubSyncField("File path", "sp-gh-path", "text", githubSyncDefaultPath(), "path");
+  githubSyncField("Branch", "sp-gh-branch", "text", "main", "branch");
+  githubSyncField("Token (kept only in this browser)", "sp-gh-token", "password", "github_pat_…", "token");
+
+  var githubRow = document.createElement("div");
+  githubRow.className = "sp-backup-btns";
+  var githubPushBtn = document.createElement("button");
+  githubPushBtn.className = "sp-backup-btn";
+  githubPushBtn.innerHTML = '<span class="mdi mdi-cloud-upload"></span>Push to GitHub';
+  githubPushBtn.addEventListener("click", githubSyncPush);
+  githubRow.appendChild(githubPushBtn);
+  var githubImportBtn = document.createElement("button");
+  githubImportBtn.className = "sp-backup-btn";
+  githubImportBtn.innerHTML = '<span class="mdi mdi-cloud-download"></span>Import from GitHub';
+  githubImportBtn.addEventListener("click", githubSyncImport);
+  githubRow.appendChild(githubImportBtn);
+  backupBody.appendChild(githubRow);
+
   var backupCard = makeCollapsibleCard("Backup", backupBody, true);
 
   var fwBody = document.createElement("div");
