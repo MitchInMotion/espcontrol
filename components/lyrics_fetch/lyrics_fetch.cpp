@@ -124,6 +124,7 @@ bool LyricsFetch::request_track(const std::string &artist, const std::string &ti
   this->instrumental_ = false;
   this->retry_count_ = 0;
   this->heap_wait_count_ = 0;
+  this->skip_album_ = false;
   this->track_key_ = key;
   this->artist_ = artist;
   this->title_ = title;
@@ -148,6 +149,7 @@ void LyricsFetch::clear() {
   this->title_.clear();
   this->album_.clear();
   this->duration_s_ = 0;
+  this->skip_album_ = false;
   this->state_ = State::IDLE;
 }
 
@@ -178,7 +180,7 @@ std::string LyricsFetch::build_url_() const {
   std::string url = this->base_url_;
   url += "?artist_name=" + url_encode(this->artist_);
   url += "&track_name=" + url_encode(this->title_);
-  if (!this->album_.empty()) {
+  if (!this->skip_album_ && !this->album_.empty()) {
     url += "&album_name=" + url_encode(this->album_);
   }
   if (this->duration_s_ > 0) {
@@ -204,8 +206,20 @@ void LyricsFetch::begin_fetch_() {
 
   int http_code = this->downloader_->status_code;
   if (http_code == HTTP_CODE_NOT_FOUND) {
-    ESP_LOGD(TAG, "No lyrics found for this track (HTTP 404)");
     this->end_connection_();
+    // LRCLIB /api/get is an exact match on artist+title+album+duration. Spotify
+    // often reports a playlist/compilation album name (e.g. "Discover Meat Loaf")
+    // that does not match the real album, causing a spurious miss. Retry once
+    // without the album; the duration match still guards against picking a
+    // different-length version of the track.
+    if (!this->skip_album_ && !this->album_.empty()) {
+      ESP_LOGD(TAG, "No exact match (HTTP 404); retrying without album name");
+      this->skip_album_ = true;
+      this->deadline_ms_ = millis();
+      this->state_ = State::RETRY_WAIT;
+      return;
+    }
+    ESP_LOGD(TAG, "No lyrics found for this track (HTTP 404)");
     this->finish_with_result_(false);
     return;
   }

@@ -20,6 +20,11 @@ how the feature works and how it is implemented.
 - The lookup is polite: one request per song, rapid track skips are debounced
   into a single fetch, and "no lyrics" results are remembered so the same track
   is not requested again.
+- LRCLIB's `/api/get` is an exact match on artist + title + album + duration.
+  Spotify frequently reports a playlist/compilation album name (for example
+  `Discover Meat Loaf`) that does not match the real album, so on a `404` the
+  lookup retries once without the album filter. The duration match is kept, so
+  the fallback still cannot pick a different-length version of the track.
 
 ## End-to-end flow
 

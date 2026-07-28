@@ -111,6 +111,7 @@ class LyricsFetch : public Component, public Parented<esphome::http_request::Htt
   std::string album_{};
   int duration_s_{0};
   bool instrumental_{false};
+  bool skip_album_{false};  // set after a 404 to retry the lookup without the album filter
 
   // PSRAM-preferred storage: raw response, then lyric text + line table.
   RAMAllocator<uint8_t> body_allocator_{};
